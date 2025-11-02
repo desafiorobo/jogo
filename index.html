@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robô Suco - Versão Universal (5x4)</title>
+    <style>
+        /* ========================================================================= */
+        /* --- ESTILOS PADRÃO (MOBILE-FIRST) --- */
+        /* ========================================================================= */
+        body {
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', Arial, sans-serif;
+            margin: 0;
+            padding: 10px; 
+            background-color: #f0f4f8; 
+            color: #333333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; 
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+            max-width: 900px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        h1 {
+            color: #ff9800;
+            text-align: center;
+            border-bottom: 4px solid #4fc3f7;
+            padding-bottom: 8px;
+            margin-bottom: 20px;
+            font-size: 1.8em; /* Mobile Font Size */
+        }
+        h3 { margin-top: 0; margin-bottom: 10px; font-size: 1.4em; }
+
+        /* LAYOUT PRINCIPAL: PADRÃO É COLUNA (Mobile) */
+        .main-layout {
+            display: flex;
+            flex-direction: column; /* Coluna no Mobile */
+            gap: 20px;
+        }
+        
+        /* ORDEM DOS ELEMENTOS NO MOBILE (Mapa, Comandos, INÍCIO, Pilha) */
+        .area-mapa-e-blocos { order: 1; }
+        .area-comando-painel { order: 2; }
+        .area-pilha { order: 3; }
+        
+        .area-mapa {
+            background-color: #e3f2fd;
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        /* MAPA */
+        .mapa-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 80%; 
+            height: 0;
+            border: 5px solid #4a148c; 
+            box-sizing: content-box;
+            margin: 0 auto;
+            max-width: 450px; 
+        }
+        .mapa {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); 
+            grid-template-rows: repeat(5, 1fr);    
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+        .mapa div { border: 1px dashed #b3e5fc; font-size: 0; display: flex; align-items: center; justify-content: center; }
+        .mapa > div:nth-child(4) { background-color: #e53935; color: white; } /* Suco */
+        .mapa > div:nth-child(9) { background-color: #81c784; color: white; } /* Casa */
+        #robot {
+            position: absolute;
+            transition: all 1s cubic-bezier(0.5, 0, 0.5, 1), transform 0.5s ease; 
+            text-align: center;
+            z-index: 10;
+            line-height: 1;
+        }
+        #robot::before { content: '🤖'; } 
+        #robot.dir-0 { transform: rotate(0deg); }    
+        #robot.dir-1 { transform: rotate(90deg); }   
+        #robot.dir-2 { transform: rotate(180deg); }  
+        #robot.dir-3 { transform: rotate(-90deg); }  
+
+        /* BOTÕES DE COMANDO (GRID para Mobile) */
+        .bloco-comandos-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr); /* 2 colunas no celular */
+            gap: 10px;
+        }
+        .bloco-comando-btn {
+            padding: 15px 10px; 
+            border: none;
+            border-radius: 15px; 
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 2em; 
+            color: white;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3); 
+            transition: transform 0.1s, box-shadow 0.1s;
+            line-height: 1;
+        }
+        .comando-limpar { grid-column: span 1; font-size: 1.5em; } 
+
+        /* BOTÃO INÍCIO (Ação Principal) */
+        .executar-button {
+            padding: 15px; 
+            font-size: 1.5em; /* Mobile Font Size */
+            background-color: #4caf50; 
+            color: white;
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 7px 0 #388e3c;
+            font-weight: bold;
+            margin-top: 15px; 
+            cursor: pointer;
+            width: 100%; /* Ocupa toda a largura no mobile */
+        }
+        .executar-button:active { transform: translateY(7px); box-shadow: 0 0 0 #388e3c; }
+
+        /* PILHA DE COMANDOS */
+        #area-pilha-comandos {
+            background-color: #e0e0e0; 
+            border: 4px solid #9e9e9e;
+            border-radius: 12px;
+            min-height: 150px; 
+            max-height: 250px; /* Limite de altura no mobile */
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow-y: auto;
+        }
+        .bloco-pilha {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        .bloco-pilha button {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 1.2em;
+        }
+
+        /* --- Cores e Estilos de Ação --- */
+        .comando-movimento { background-color: #4a90e2; } 
+        .comando-movimento-tras { background-color: #007bff; }
+        .comando-rotacao { background-color: #ffa500; } 
+        .comando-limpar { background-color: #e53935; } 
+        #btn-download-log { 
+            padding: 8px 15px; font-size: 1.1em; background-color: #007bff; 
+            color: white; border: none; border-radius: 8px; cursor: pointer; 
+            font-weight: bold; margin-top: 10px; box-shadow: 0 3px 0 #0056b3; 
+        }
+        #btn-download-log:active { transform: translateY(3px); box-shadow: 0 0 0 #0056b3; }
+
+        /* CONFETTI (Mantido) */
+        .confetti-piece { position: absolute; width: 10px; height: 20px; opacity: 0; z-index: 9999; pointer-events: none; animation-duration: 4s; animation-iteration-count: infinite; }
+        .confetti-active .confetti-piece { opacity: 1; animation-play-state: running; }
+        @keyframes fall-right { 0% { transform: translate(0, -100px) rotate(0deg); opacity: 1; } 100% { transform: translate(300px, 100vh) rotate(720deg); opacity: 0; } }
+        @keyframes fall-left { 0% { transform: translate(0, -100px) rotate(0deg); opacity: 1; } 100% { transform: translate(-300px, 100vh) rotate(-720deg); opacity: 0; } }
+        @keyframes fall-center { 0% { transform: translate(0, -100px) rotate(0deg); opacity: 1; } 100% { transform: translate(0, 100vh) rotate(360deg); opacity: 0; } }
+
+        /* ========================================================================= */
+        /* --- MEDIA QUERY (TABLET/DESKTOP) --- */
+        /* ========================================================================= */
+        @media (min-width: 768px) {
+            
+            /* LAYOUT PASSA PARA DUAS COLUNAS */
+            .main-layout { 
+                flex-direction: row; 
+            }
+
+            /* VOLTA À ORDEM PADRÃO (Comandos Esquerda, Mapa Direita) */
+            .area-comando-painel { order: 1; flex-basis: 350px; flex-shrink: 0; }
+            .area-mapa-e-blocos { order: 2; flex-grow: 1; }
+            .area-pilha { margin-top: 15px; } /* Ajuste de margem */
+
+            /* AJUSTE DE TAMANHOS PARA DESKTOP */
+            h1 { font-size: 2.2em; }
+            .executar-button { font-size: 2em; padding: 20px; }
+            
+            /* Botões de Comando (3 colunas/linha no desktop) */
+            .bloco-comandos-container {
+                grid-template-columns: repeat(3, 1fr); 
+            }
+            .bloco-comando-btn {
+                font-size: 2.2em; 
+            }
+            .comando-limpar { 
+                grid-column: span 3; /* Lixeira ocupa a linha toda */
+                font-size: 1.5em; 
+            }
+            
+            /* Pilha de Comandos com altura maior */
+            #area-pilha-comandos {
+                min-height: 250px;
+                max-height: none; 
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="game-container">
+    <h1>🥳 O Robô TURBO Vai Achar o Suco!</h1>
+
+    <div id="confetti-wrapper"></div>
+    
+    <div class="main-layout">
+        
+        <div class="area-comando-painel">
+            
+            <h3 style="color: #4a90e2;">COMANDOS:</h3> 
+            <div class="bloco-comandos-container">
+                <button class="bloco-comando-btn comando-movimento" onclick="adicionarComando('MOVER PARA FRENTE')">⬆️</button>
+                <button class="bloco-comando-btn comando-rotacao" onclick="adicionarComando('VIRAR À DIREITA')">➡️</button>
+                <button class="bloco-comando-btn comando-rotacao" onclick="adicionarComando('VIRAR À ESQUERDA')">⬅️</button>
+                <button class="bloco-comando-btn comando-movimento comando-movimento-tras" onclick="adicionarComando('MOVER PARA TRÁS')">⬇️</button>
+                <button class="bloco-comando-btn comando-limpar" onclick="limparComandos()">🗑️ LIMPAR TUDO</button>
+            </div>
+            
+            <button class="executar-button" onclick="iniciarJogada()">🚀 INÍCIO</button>
+
+            <div class="area-pilha">
+                <h3 style="color: #4caf50;">🧱 MOVIMENTOS SELECIONADOS:</h3> 
+                <div id="area-pilha-comandos">
+                    </div>
+            </div>
+
+            <button id="btn-download-log" onclick="fazerDownloadLog()">💾 Download Relatório</button>
+        </div>
+        
+        <div class="area-mapa-e-blocos">
+            <div class="area-mapa">
+                <h3 style="text-align: center; color: #4a148c;">🗺️ O Palco (5x4)</h3>
+                <div class="mapa-container">
+                    <div id="robot" class="dir-0"></div> 
+                    
+                    <div class="mapa">
+                        <div></div><div></div><div></div><div>🥤</div>
+                        <div></div><div></div><div></div><div></div>
+                        <div>🏠</div><div></div><div></div><div></div>
+                        <div></div><div></div><div></div><div></div>
+                        <div></div><div></div><div></div><div></div>
+                    </div>
+                </div>
+                
+                <p id="mensagem" style="min-height: 20px; margin-top: 10px;">Clique nos movimentos e depois no INÍCIO!</p>
+                <p style="font-size: 0.9em; color: #666; margin-top: 5px;">Jogadas: <span id="contador-jogadas">0</span> | Tempo na jogada: <span id="tempo-jogada">0s</span></p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- Configurações e Variáveis do Jogo (Mantidas) ---
+    const GRID_COLS = 4; 
+    const GRID_ROWS = 5; 
+    const SAIDA_POS = { r: 3, c: 1 }; 
+    const SUCO_POS = { r: 1, c: 4 }; 
+    const GAME_CONTAINER = document.getElementById('game-container');
+    const TRANSITION_TIME_MS = 1000; 
+
+    // Variáveis de LOG e Estado
+    let numJogadas = 0;
+    let tempoInicioJogada = null;
+    let intervaloTempo = null;
+    let ultimaJogadaLog = { status: "N/A", tempoSegundos: 0, comandos: [] };
+    
+    const DIRS = [
+        { dr: -1, dc: 0, symbol: '⬆️' }, // CIMA (dir: 0)
+        { dr: 0, dc: 1, symbol: '➡️' },  // DIREITA (dir: 1)
+        { dr: 1, dc: 0, symbol: '⬇️' },  // BAIXO (dir: 2)
+        { dr: 0, dc: -1, symbol: '⬅️' }  // ESQUERDA (dir: 3)
+    ];
+    
+    const COMMAND_CSS = {
+        'MOVER PARA FRENTE': { text: '⬆️ Andar Frente', class: 'comando-movimento' },
+        'MOVER PARA TRÁS': { text: '⬇️ Andar Trás', class: 'comando-movimento comando-movimento-tras' },
+        'VIRAR À DIREITA': { text: '➡️ Virar Dir', class: 'comando-rotacao' },
+        'VIRAR À ESQUERDA': { text: '⬅️ Virar Esq', class: 'comando-rotacao' },
+        'LIMPAR TUDO': { text: '🗑️ LIMPAR', class: 'comando-limpar' }
+    };
+
+    let robo = { r: SAIDA_POS.r, c: SAIDA_POS.c, dir: 0 };
+    
+    const roboElement = document.getElementById('robot');
+    const mensagemElement = document.getElementById('mensagem');
+    const executarButton = document.querySelector('.executar-button');
+    const pilhaComandosElement = document.getElementById('area-pilha-comandos');
+    const contadorJogadasElement = document.getElementById('contador-jogadas');
+    const tempoJogadaElement = document.getElementById('tempo-jogada');
+    let pilhaDeComandos = [];
+
+    // --- FUNÇÕES DE UTILIDADE E CONTROLE (Mantidas) ---
+    
+    function formatarTempo(segundos) {
+        const minutos = Math.floor(segundos / 60);
+        const secs = Math.floor(segundos % 60);
+        return `${minutos}min ${secs}s`;
+    }
+
+    function iniciarContadorTempo() {
+        if (intervaloTempo) clearInterval(intervaloTempo);
+        tempoInicioJogada = Date.now();
+        tempoJogadaElement.textContent = '0s';
+        intervaloTempo = setInterval(() => {
+            const tempoDecorrido = Math.floor((Date.now() - tempoInicioJogada) / 1000);
+            tempoJogadaElement.textContent = formatarTempo(tempoDecorrido);
+        }, 1000);
+    }
+
+    function pararContadorTempo() {
+        if (intervaloTempo) clearInterval(intervaloTempo);
+        return Math.floor((Date.now() - tempoInicioJogada) / 1000);
+    }
+
+    function gerarLogContent(status, tempoSegundos, comandos) {
+        ultimaJogadaLog.status = status;
+        ultimaJogadaLog.tempoSegundos = tempoSegundos;
+        ultimaJogadaLog.comandos = comandos.slice();
+
+        const dataHora = new Date().toLocaleString('pt-BR');
+        const comandosTexto = comandos.length > 0 ? comandos.join(' -> ') : 'NENHUM MOVIMENTO EXECUTADO';
+        
+        return `
+=============================================
+LOG DA JOGADA DO ROBÔ: ${dataHora}
+=============================================
+STATUS FINAL: ${status}
+JOGADA Nº: ${numJogadas}
+TEMPO TOTAL DA JOGADA: ${formatarTempo(tempoSegundos)} (${tempoSegundos} segundos)
+
+MOVIMENTOS SELECIONADOS:
+---------------------------------------------
+${comandosTexto}
+---------------------------------------------
+
+Robô (R, C) FINAL: (${robo.r}, ${robo.c})
+Objetivo (R, C): (${SUCO_POS.r}, ${SUCO_POS.c})
+
+`;
+    }
+
+    function fazerDownloadLog() {
+        if (numJogadas === 0 || ultimaJogadaLog.comandos.length === 0) {
+            alert("Nenhuma jogada foi executada ou não há dados de movimentos para relatar. Pressione INÍCIO primeiro!");
+            return;
+        }
+
+        const logContent = gerarLogContent(
+            ultimaJogadaLog.status, 
+            ultimaJogadaLog.tempoSegundos, 
+            ultimaJogadaLog.comandos
+        );
+
+        const blob = new Blob([logContent], { type: 'text/plain;charset=utf-8' });
+        
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Relatorio_Robo_Jogada_${numJogadas}_${ultimaJogadaLog.status}.txt`; 
+        
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        
+        URL.revokeObjectURL(a.href); 
+        
+        mensagemElement.textContent = `✅ Relatório da Jogada ${numJogadas} baixado!`;
+        mensagemElement.style.color = '#007bff';
+    }
+
+    // Funções de som e confete (Mantidas)
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(f, d, t) {
+        if (!audioContext) return;
+        const o = audioContext.createOscillator();
+        const g = audioContext.createGain();
+        o.connect(g); g.connect(audioContext.destination);
+        o.type = t || 'sine'; 
+        o.frequency.setValueAtTime(f, audioContext.currentTime);
+        g.gain.setValueAtTime(0, audioContext.currentTime);
+        g.gain.linearRampToValueAtTime(0.5, audioContext.currentTime + 0.01);
+        g.gain.linearRampToValueAtTime(0, audioContext.currentTime + d);
+        o.start(); o.stop(audioContext.currentTime + d);
+    }
+    const Sons = {
+        clique: () => playSound(440, 0.05, 'square'), 
+        movimento: () => playSound(523, 0.1, 'sine'), 
+        virar: () => playSound(659, 0.05, 'triangle'), 
+        vitoria: () => { 
+            playSound(784, 0.1, 'triangle'); 
+            setTimeout(() => playSound(1047, 0.2, 'triangle'), 120); 
+        },
+        erro: () => { 
+            playSound(110, 0.1, 'sawtooth'); 
+            setTimeout(() => playSound(60, 0.2, 'sawtooth'), 100); 
+        }
+    };
+    function gerarConfetes() {
+        const confettiWrapper = document.getElementById('confetti-wrapper');
+        confettiWrapper.innerHTML = ''; 
+        const numConfetes = 50; 
+        const colors = ['#ff9800', '#4fc3f7', '#4caf50', '#ffa500', '#e53935'];
+        for (let i = 0; i < numConfetes; i++) {
+            const piece = document.createElement('div');
+            piece.className = `confetti-piece confetti-shape-${(i % 3) + 1}`;
+            piece.style.left = `${Math.random() * 100}%`;
+            piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            piece.style.animationDelay = `${Math.random() * 2}s`;
+            confettiWrapper.appendChild(piece);
+        }
+        GAME_CONTAINER.classList.add('confetti-active');
+        setTimeout(() => {
+            GAME_CONTAINER.classList.remove('confetti-active');
+        }, 4000); 
+    }
+
+    // --- Funções de Lógica do Robô ---
+    
+    function atualizarPosicaoVisual() {
+        const mapContainer = document.querySelector('.mapa-container');
+        if (!mapContainer || mapContainer.offsetWidth === 0) return;
+
+        const containerW = mapContainer.offsetWidth;
+        const containerH = mapContainer.offsetHeight;
+        const cellW = containerW / GRID_COLS;
+        const cellH = containerH / GRID_ROWS;
+        
+        roboElement.style.top = (robo.r - 1) * cellH + 'px';
+        roboElement.style.left = (robo.c - 1) * cellW + 'px';
+
+        const fontSizeCalc = Math.min(cellW, cellH) * 0.7; 
+        roboElement.style.fontSize = Math.min(fontSizeCalc, 60) + 'px';
+        roboElement.style.width = cellW + 'px'; 
+        roboElement.style.height = cellH + 'px';
+        roboElement.style.lineHeight = cellH + 'px';
+        
+        roboElement.className = `dir-${robo.dir}`; 
+    }
+    
+    function renderizarPilha() {
+        pilhaComandosElement.innerHTML = '';
+        pilhaDeComandos.forEach((comandoTexto, index) => {
+            const comando = COMMAND_CSS[comandoTexto];
+            if (!comando) return;
+
+            const bloco = document.createElement('div');
+            bloco.className = `bloco-pilha ${comando.class}`;
+            bloco.dataset.index = index;
+
+            const icone = comando.text.split(' ')[0]; 
+
+            bloco.innerHTML = `
+                <span>${icone} - PASSO ${index + 1}</span>
+                <button type="button" onclick="removerComando(${index})" title="Remover Bloco">🗑️</button>
+            `;
+            pilhaComandosElement.appendChild(bloco);
+        });
+        pilhaComandosElement.scrollTop = pilhaComandosElement.scrollHeight;
+    }
+
+    function adicionarComando(comandoTexto) {
+        pilhaDeComandos.push(comandoTexto);
+        renderizarPilha();
+        Sons.clique(); 
+    }
+    
+    function removerComando(index) {
+        pilhaDeComandos.splice(index, 1);
+        renderizarPilha();
+        Sons.clique(); 
+    }
+    
+    function limparComandos() {
+        pilhaDeComandos = [];
+        renderizarPilha();
+        resetarRobo();
+        Sons.erro(); 
+    }
+    
+    function resetarRobo() {
+        robo.r = SAIDA_POS.r; 
+        robo.c = SAIDA_POS.c; 
+        robo.dir = 0; 
+        atualizarPosicaoVisual();
+        mensagemElement.textContent = 'Clique nos movimentos e depois no INÍCIO!'; 
+        mensagemElement.style.color = '#333';
+        GAME_CONTAINER.classList.remove('confetti-active');
+        pararContadorTempo(); 
+        tempoJogadaElement.textContent = '0s';
+    }
+
+    function moverRobo(direcao) { 
+        const { dr, dc } = DIRS[robo.dir];
+        
+        let fator = 1; 
+        if (direcao === 'TRÁS') {
+            fator = -1; 
+        }
+
+        const novaR = robo.r + dr * fator;
+        const novaC = robo.c + dc * fator;
+
+        if (novaR >= 1 && novaR <= GRID_ROWS && novaC >= 1 && novaC <= GRID_COLS) {
+            robo.r = novaR;
+            robo.c = novaC;
+            atualizarPosicaoVisual();
+            Sons.movimento(); 
+            return true;
+        } else {
+            Sons.erro(); 
+            mensagemElement.textContent = `⚠️ Bateu na borda (Linha ${novaR}, Coluna ${novaC})! Ignorando este passo...`;
+            mensagemElement.style.color = '#ff9800'; 
+            return false; 
+        }
+    }
+
+    function virarRobo(direcao) {
+        if (direcao === 'DIREITA') {
+            robo.dir = (robo.dir + 1) % 4;
+        } else if (direcao === 'ESQUERDA') {
+            robo.dir = (robo.dir + 3) % 4; 
+        }
+        atualizarPosicaoVisual();
+        Sons.virar(); 
+    }
+    
+    async function iniciarJogada() {
+        if (pilhaDeComandos.length === 0) {
+            mensagemElement.textContent = '🚫 Selecione pelo menos um movimento antes de iniciar!';
+            mensagemElement.style.color = '#e53935';
+            Sons.erro();
+            return;
+        }
+
+        numJogadas++; 
+        contadorJogadasElement.textContent = numJogadas;
+        ultimaJogadaLog = { status: "Em andamento", tempoSegundos: 0, comandos: [] };
+        
+        await executarSequencia(); 
+    }
+
+    async function executarSequencia() {
+        executarButton.disabled = true;
+        mensagemElement.textContent = '🚀 Andando... Preparando Robô!';
+        GAME_CONTAINER.classList.remove('confetti-active'); 
+        
+        resetarRobo(); 
+        await new Promise(r => setTimeout(r, 500)); 
+        
+        iniciarContadorTempo(); 
+
+        const comandos = pilhaDeComandos.slice(); 
+        let jogoFinalizado = false;
+        
+        for (let i = 0; i < comandos.length; i++) {
+            const comando = comandos[i];
+            
+            mensagemElement.textContent = `PASSO ${i + 1}/${comandos.length}: ${COMMAND_CSS[comando].text}...`; 
+            
+            if (comando.includes('MOVER')) {
+                const direcao = comando.includes('FRENTE') ? 'FRENTE' : 'TRÁS';
+                moverRobo(direcao); 
+            } else if (comando.includes('VIRAR')) {
+                const direcao = comando.includes('DIREITA') ? 'DIREITA' : 'ESQUERDA';
+                virarRobo(direcao);
+            }
+            
+            // Espera de 1 segundo para sincronizar com a transição CSS
+            await new Promise(r => setTimeout(r, TRANSITION_TIME_MS)); 
+            
+            if (robo.r === SUCO_POS.r && robo.c === SUCO_POS.c) {
+                mensagemElement.textContent = `🎉 PARABÉNS! Você achou o SUCO! VITÓRIA! 🎉`;
+                mensagemElement.style.color = '#4caf50';
+                Sons.vitoria(); 
+                gerarConfetes(); 
+                jogoFinalizado = true;
+                break; 
+            }
+        }
+        
+        const tempoFinalSegundos = pararContadorTempo();
+        tempoJogadaElement.textContent = formatarTempo(tempoFinalSegundos);
+
+        executarButton.disabled = false;
+
+        let statusFinal = "Incompleto";
+        if (jogoFinalizado) {
+            statusFinal = "Vitória";
+        } else {
+             if (!mensagemElement.textContent.includes("Bateu na borda")) { 
+                mensagemElement.textContent = `🟡 Sequência Concluída. O robô terminou em (L${robo.r}, C${robo.c}), mas o Suco ainda está longe. Adicione mais passos!`;
+                mensagemElement.style.color = '#ff9800';
+             }
+             statusFinal = "Fim da Sequência";
+        }
+        
+        gerarLogContent(statusFinal, tempoFinalSegundos, comandos);
+    }
+
+    window.addEventListener('resize', atualizarPosicaoVisual); 
+    window.onload = () => {
+        resetarRobo();
+        renderizarPilha(); 
+        setTimeout(atualizarPosicaoVisual, 200); 
+    };
+</script>
+
+</body>
+</html>
